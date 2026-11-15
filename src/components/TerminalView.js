@@ -126,21 +126,35 @@ function TerminalView({ sessionId, setIsReady, theme, history = [], setHistory, 
     });
   };
 
+  const getTerminalTheme = (currentTheme) => (
+    currentTheme === 'light-theme'
+      ? {
+          background: '#f6f8fa',
+          foreground: '#1f2328',
+          cursor: '#1f2328',
+          selectionBackground: '#22c55e50',
+          scrollbarSliderBackground: '#96969659',
+          scrollbarSliderHoverBackground: '#969696a6',
+          scrollbarSliderActiveBackground: '#969696cc',
+          overviewRulerBorder: '#00000000',
+        }
+      : {
+          background: '#0b0f14',
+          foreground: '#cdd9e5',
+          cursor: '#ffffff',
+          selectionBackground: '#22c55e40',
+          scrollbarSliderBackground: '#96969659',
+          scrollbarSliderHoverBackground: '#969696a6',
+          scrollbarSliderActiveBackground: '#969696cc',
+          overviewRulerBorder: '#00000000',
+        }
+  );
+
   // Sync theme
   useEffect(() => {
     themeRef.current = theme;
     if (termInstance.current) {
-      termInstance.current.options.theme = theme === 'light-theme' ? {
-        background: '#f6f8fa',
-        foreground: '#1f2328',
-        cursor: '#1f2328',
-        selectionBackground: '#22c55e50',
-      } : {
-        background: '#0b0f14',
-        foreground: '#cdd9e5',
-        cursor: '#ffffff',
-        selectionBackground: '#22c55e40',
-      };
+      termInstance.current.options.theme = getTerminalTheme(theme);
     }
   }, [theme]);
 
@@ -150,20 +164,13 @@ function TerminalView({ sessionId, setIsReady, theme, history = [], setHistory, 
 
     const term = new Terminal({
       cursorBlink: true,
-      theme: themeRef.current === 'light-theme' ? {
-        background: '#f6f8fa',
-        foreground: '#1f2328',
-        cursor: '#1f2328',
-        selectionBackground: '#22c55e50',
-      } : {
-        background: '#0b0f14',
-        foreground: '#cdd9e5',
-        cursor: '#ffffff',
-        selectionBackground: '#22c55e40',
-      },
+      theme: getTerminalTheme(themeRef.current),
       fontFamily: 'Menlo, Monaco, "Courier New", monospace',
       fontSize: 13,
       lineHeight: 1.25,
+      overviewRuler: {
+        width: 6,
+      },
     });
 
     const fit = new FitAddon();
@@ -175,13 +182,30 @@ function TerminalView({ sessionId, setIsReady, theme, history = [], setHistory, 
     term.loadAddon(searchAddon);
     term.open(terminalRef.current);
 
-    setTimeout(() => {
-      try { fit.fit(); } catch (e) { console.warn("Fit error", e); }
-    }, 50);
-
     termInstance.current = term;
     fitAddon.current = fit;
     searchAddonInstance.current = searchAddon;
+
+    let rafId = null;
+    const safeFit = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        const el = terminalRef.current;
+        if (!el || el.clientWidth <= 0 || el.clientHeight <= 0 || !fitAddon.current) return;
+        try {
+          fitAddon.current.fit();
+        } catch (e) {
+          console.warn("Fit error", e);
+        }
+      });
+    };
+
+    safeFit();
+    const initTimer = setTimeout(safeFit, 60);
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(safeFit).catch(() => {});
+    }
 
     const proxy = window.terminalAPI || window.pluginAPI?.terminal;
     let unsubscribeData;
@@ -220,15 +244,21 @@ function TerminalView({ sessionId, setIsReady, theme, history = [], setHistory, 
       term.write('\r\n\x1b[31mError: Terminal IPC Bridge missing (terminalAPI or pluginAPI.terminal).\x1b[0m\r\n');
     }
 
-    const handleResize = () => {
-      if (fitAddon.current) {
-        try { fitAddon.current.fit(); } catch {}
-      }
-    };
-    window.addEventListener('resize', handleResize);
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        safeFit();
+      });
+      resizeObserver.observe(terminalRef.current);
+    }
+
+    window.addEventListener('resize', safeFit);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      clearTimeout(initTimer);
+      if (rafId) cancelAnimationFrame(rafId);
+      if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener('resize', safeFit);
       if (unsubscribeData) unsubscribeData();
       if (proxy) proxy.dispose(sessionId);
       term.dispose();
@@ -238,9 +268,13 @@ function TerminalView({ sessionId, setIsReady, theme, history = [], setHistory, 
   // Fit terminal when tab switches back to 'terminal' or layout changes
   useEffect(() => {
     if (tab === 'terminal' && fitAddon.current) {
-      setTimeout(() => {
-        try { fitAddon.current.fit(); } catch {}
+      const t = setTimeout(() => {
+        const el = terminalRef.current;
+        if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+          try { fitAddon.current.fit(); } catch {}
+        }
       }, 50);
+      return () => clearTimeout(t);
     }
   }, [tab, maximizedPane]);
 
@@ -297,9 +331,9 @@ function TerminalView({ sessionId, setIsReady, theme, history = [], setHistory, 
       {/* ── Terminal Canvas (display: none when inactive to retain process state) ── */}
       <div
         className="terminal-container"
-        ref={terminalRef}
-        style={{ display: tab === 'terminal' ? 'block' : 'none' }}
+        style={{ display: tab === 'terminal' ? 'flex' : 'none' }}
       >
+        <div className="terminal-mount" ref={terminalRef} />
         {tab === 'terminal' && showSearch && (
           <div className="term-search-overlay" onClick={(e) => e.stopPropagation()}>
             <input
