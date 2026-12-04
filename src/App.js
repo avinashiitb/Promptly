@@ -97,7 +97,7 @@ function App() {
   const [running, setRunning] = useState(false);
 
   const [leftPaneWidth, setLeftPaneWidth] = useState(50);
-  const [maximizedPane, setMaximizedPane] = useState(null); // 'scratchpad' | 'terminal' | null
+  const [viewMode, setViewMode] = useState('split'); // 'commandpad' | 'split' | 'terminal'
   const getThemeFromUrl = () => {
     try {
       const url = new URL(window.location.href);
@@ -174,8 +174,8 @@ function App() {
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   const versionRef = useRef(1);
 
-  const toggleMaximize = useCallback((pane) => {
-    setMaximizedPane(current => current === pane ? null : pane);
+  const handleViewModeChange = useCallback((mode) => {
+    setViewMode(mode);
     setTimeout(() => {
       window.dispatchEvent(new Event('resize'));
     }, 50);
@@ -548,6 +548,13 @@ function App() {
   // Jump helper (flashes step card)
   const jump = (stepId) => {
     setTab('terminal');
+    setViewMode((prev) => {
+      if (prev === 'commandpad') {
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+        return 'split';
+      }
+      return prev;
+    });
     const el = document.getElementById(`step-${stepId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -678,6 +685,8 @@ function App() {
         setTheme={setTheme}
         onRunAll={handleRunAll}
         running={running}
+        viewMode={viewMode}
+        onViewModeChange={handleViewModeChange}
       />
 
       <div className="workspace">
@@ -698,12 +707,11 @@ function App() {
             editGroupTitle={editGroupTitle}
             runGroup={handleRunGroup}
             addItem={addItem}
-            maximizedPane={maximizedPane}
-            toggleMaximize={toggleMaximize}
+            viewMode={viewMode}
           />
         )}
 
-        {maximizedPane === null && (
+        {viewMode === 'split' && (
           <div
             className="pane-resizer"
             onMouseDown={handleMouseDown}
@@ -713,8 +721,8 @@ function App() {
         <div
           className="right-pane"
           style={{
-            width: maximizedPane === 'terminal' ? '100%' : `calc(${100 - leftPaneWidth}% - 4px)`,
-            display: maximizedPane === 'scratchpad' ? 'none' : 'flex',
+            width: viewMode === 'terminal' ? '100%' : `calc(${100 - leftPaneWidth}% - 4px)`,
+            display: viewMode === 'commandpad' ? 'none' : 'flex',
             flex: 'none'
           }}
         >
@@ -726,8 +734,7 @@ function App() {
             setHistory={setHistory}
             tab={tab}
             setTab={setTab}
-            maximizedPane={maximizedPane}
-            toggleMaximize={toggleMaximize}
+            viewMode={viewMode}
           />
         </div>
       </div>

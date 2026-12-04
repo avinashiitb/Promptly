@@ -194,7 +194,64 @@ body, html, #root {
   display: flex;
   align-items: center;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0;
+}
+
+.topbar-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.view-mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--inset);
+  border: 1px solid var(--border-soft);
+}
+
+.App.dark-theme .view-mode-switcher {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.view-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 13px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.view-mode-btn:hover {
+  color: var(--fg);
+}
+
+.view-mode-btn.active {
+  background: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+.App.dark-theme .view-mode-btn.active {
+  background: #2c2c2c;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .breadcrumb-path {
@@ -232,8 +289,10 @@ body, html, #root {
 .topbar-right {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 9px;
-  margin-left: auto;
+  flex: 1 1 0;
+  min-width: max-content;
 }
 
 .status-indicator {

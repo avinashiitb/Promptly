@@ -32,6 +32,8 @@ function TopBar({
   setTheme,
   onRunAll,
   running,
+  viewMode = 'split',
+  onViewModeChange,
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -70,6 +72,27 @@ function TopBar({
             </React.Fragment>
           ))}
         </nav>
+      </div>
+
+      <div className="topbar-center">
+        <div className="view-mode-switcher" role="tablist" aria-label="View mode">
+          {[
+            { id: 'commandpad', label: 'Commands' },
+            { id: 'split', label: 'Split' },
+            { id: 'terminal', label: 'Terminal' },
+          ].map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              role="tab"
+              aria-selected={viewMode === option.id}
+              className={`view-mode-btn${viewMode === option.id ? ' active' : ''}`}
+              onClick={() => onViewModeChange?.(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="topbar-right">
