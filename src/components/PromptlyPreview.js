@@ -1,12 +1,15 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import '../App.css';
 
+const MAX_PREVIEW_HEIGHT = 800;
+
 function PromptlyPreview() {
   const [groups, setGroups] = useState([]);
   const [theme, setTheme] = useState('light-theme');
   const [isLoading, setIsLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
   const containerRef = useRef(null);
+  const lastSentHeightRef = useRef(-1);
 
   // Parse parameters from hash or search
   const params = useMemo(() => {
@@ -86,18 +89,36 @@ function PromptlyPreview() {
   // Auto resize iframe height
   useEffect(() => {
     if (isLoading) return;
-    const observer = new ResizeObserver((entries) => {
-      for (let entry of entries) {
-        const height = entry.target.scrollHeight;
-        window.parent.postMessage({ type: 'RESIZE_PREVIEW', height: Math.max(150, height + 24) }, '*');
-      }
-    });
-
     const el = containerRef.current;
-    if (el) {
-      observer.observe(el);
+    if (!el) {
+      if (lastSentHeightRef.current !== 150) {
+        lastSentHeightRef.current = 150;
+        window.parent.postMessage({ type: 'RESIZE_PREVIEW', height: 150 }, '*');
+      }
+      return;
     }
-    return () => observer.disconnect();
+
+    const reportHeight = () => {
+      const measured = Math.ceil(Math.max(el.getBoundingClientRect().height, el.offsetHeight));
+      const nextHeight = Math.min(MAX_PREVIEW_HEIGHT, Math.max(150, measured));
+      if (nextHeight !== lastSentHeightRef.current) {
+        lastSentHeightRef.current = nextHeight;
+        window.parent.postMessage({ type: 'RESIZE_PREVIEW', height: nextHeight }, '*');
+      }
+    };
+
+    reportHeight();
+    const rafId = requestAnimationFrame(reportHeight);
+
+    const observer = new ResizeObserver(() => {
+      reportHeight();
+    });
+    observer.observe(el);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [isLoading, groups]);
 
   // Forward wheel scroll events to parent in preview mode only when scroll boundaries are hit
@@ -145,7 +166,7 @@ function PromptlyPreview() {
 
   if (isLoading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '150px', color: 'var(--fg-muted)', fontSize: '13px', gap: '8px', fontFamily: 'var(--ui)' }}>
+      <div className={`App ${theme}`} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: '150px', background: 'var(--bg)', color: 'var(--fg-muted)', fontSize: '13px', gap: '8px', fontFamily: 'var(--ui)' }}>
         <div className="spin" style={{ width: '16px', height: '16px' }} />
         <span>Loading Runbook Preview...</span>
       </div>
@@ -154,16 +175,28 @@ function PromptlyPreview() {
 
   if (!groups || groups.length === 0) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '150px', color: 'var(--fg-muted)', fontSize: '13px', fontFamily: 'var(--ui)' }}>
+      <div className={`App ${theme}`} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: '150px', background: 'var(--bg)', color: 'var(--fg-muted)', fontSize: '13px', fontFamily: 'var(--ui)' }}>
         <span>No steps configured.</span>
       </div>
     );
   }
 
   return (
-    <div ref={containerRef} className={`App ${theme}`} style={{ background: 'var(--bg)', color: 'var(--fg)', minHeight: 'auto', padding: '16px 20px', fontFamily: 'var(--ui)', overflowY: 'auto' }}>
-      {groups.map((group) => (
-        <div key={group.id} style={{ marginBottom: '24px' }}>
+    <div
+      className={`App ${theme}`}
+      style={{
+        display: 'block',
+        height: '100%',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        background: 'var(--bg)',
+        color: 'var(--fg)',
+        fontFamily: 'var(--ui)',
+      }}
+    >
+      <div ref={containerRef} style={{ padding: '16px 20px' }}>
+      {groups.map((group, groupIndex) => (
+        <div key={group.id} style={{ marginBottom: groupIndex === groups.length - 1 ? 0 : '24px' }}>
           {/* Group Header */}
           <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border-soft)', paddingBottom: '6px', marginBottom: '12px' }}>
             <span style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--fg)', letterSpacing: '-.01em' }}>
@@ -236,6 +269,7 @@ function PromptlyPreview() {
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }
